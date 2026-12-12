@@ -1,6 +1,6 @@
-# NANAA — Noqeri-Native BitNet 1.58-bit & Multi-Format AI Engine
+# Sthen — Noqeri-Native BitNet 1.58-bit & Multi-Format AI Engine
 
-**NANAA** is the Noqeri-native AI inference and weight-compression engine. It works natively with Noqeri's AI formats (**NQNX** G1 `.nqnx` containers, **NQNX** external transformer `model.nqonl` / `model.nqon` directories, **NQONL**, and **NQSV**), compresses existing model weights into **BitNet 1.58-bit (`b158`) ternary `{-1, 0, +1}`**, and executes inference across 7 CPU execution architectures and 52 quantization/backend kernels.
+**Sthen** is the Noqeri-native AI inference and weight-compression engine. It works natively with Noqeri's AI formats (**NQNX** G1 `.nqnx` containers, **NQNX** external transformer `model.nqonl` / `model.nqon` directories, **NQONL**, and **NQSV**), compresses existing model weights into **BitNet 1.58-bit (`b158`) ternary `{-1, 0, +1}`**, and executes inference across 7 CPU execution architectures and 52 quantization/backend kernels.
 
 ---
 
@@ -18,7 +18,7 @@
 
 ## Built from BitNet + Noqeri Tech Stack
 
-**NANAA** was built from BitNet and re-engineered on Noqeri's native compute and compiler stack:
+**Sthen** was built from BitNet and re-engineered on Noqeri's native compute and compiler stack:
 
 - **Leash**: 64-byte aligned bounded arena memory ownership (`LeashArena`) and bounded transient buffers.
 - **NIR**: Validated compute kernel dispatch descriptors (`NirComputeNode`).
@@ -31,11 +31,11 @@
 
 ---
 
-## Charlotte Model Performance (Original BitNet without Noqeri vs NANAA Noqeri)
+## Charlotte Model Performance (Original BitNet without Noqeri vs Sthen Noqeri)
 
 Measured via [benchmarks/bench_charlotte.py](benchmarks/bench_charlotte.py) on the `charlotte-1M` models:
 
-| Benchmark | Original BitNet (C++ / FP32 without Noqeri) | NANAA (Noqeri + C11 `b158`) | Improvement |
+| Benchmark | Original BitNet (C++ / FP32 without Noqeri) | Sthen (Noqeri + C11 `b158`) | Improvement |
 |---|---|---|---|
 | **Charlotte Classifier Size** | 2,964 bytes | **610 bytes** | **4.86× smaller** |
 | **Charlotte Classifier Latency** | 0.0502 ms | **0.0504 ms** | Parity |
@@ -86,21 +86,21 @@ ctest --test-dir build --output-on-failure
 
 Artifacts produced in `build/`:
 - `libnanaa.so` / `libnanaa.a` — C ABI & NQNX-compatible native library (`nqnx_gemm`, `nqnx_softmax`, `nanaa_*`)
-- `bin/nanaa` — CLI (`compress`, `inspect`, `run`, `generate`, `parse-nqonl`, `parse-nqsv`)
+- `bin/sthen` — CLI (`compress`, `inspect`, `run`, `generate`, `parse-nqonl`, `parse-nqsv`)
 - `bin/nanaa_test` — C++ unit & integration test suite
 
 ### CLI Examples
 
 ```sh
 # Compress an existing NQNX model or external transformer directory to native T5 ternary weights
-./build/bin/nanaa compress model.nqnx model_t5.nqnx
-./build/bin/nanaa compress model_dir/ model_t5_dir/
+./build/bin/sthen compress model.nqnx model_t5.nqnx
+./build/bin/sthen compress model_dir/ model_t5_dir/
 
 # Run inference on a packed NQNX model or generate tokens from a packed transformer
-./build/bin/nanaa run model_t5.nqnx --input 1.0,2.0,3.0
-./build/bin/nanaa generate model_t5_dir/ --tokens 1,2 --steps 4
+./build/bin/sthen run model_t5.nqnx --input 1.0,2.0,3.0
+./build/bin/sthen generate model_t5_dir/ --tokens 1,2 --steps 4
 
 # Validate NQONL and NQSV files
-./build/bin/nanaa parse-nqonl model_b158_dir/model.nqonl
-./build/bin/nanaa parse-nqsv dataset.nqsv
+./build/bin/sthen parse-nqonl model_b158_dir/model.nqonl
+./build/bin/sthen parse-nqsv dataset.nqsv
 ```
