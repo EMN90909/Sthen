@@ -2,10 +2,10 @@ from setuptools import setup
 from torch.utils.cpp_extension import BuildExtension, CUDAExtension
 
 setup(
-    name='bitlinear_cpp',
+    name='sthen_bitnet_cuda',
     ext_modules=[
         CUDAExtension('bitlinear_cuda', [
-            'nana_kernels.cu',
+            'bitnet_kernels.cu',
         ])
     ],
     cmdclass={

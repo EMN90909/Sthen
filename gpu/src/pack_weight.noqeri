@@ -1,33 +1,57 @@
 // SPDX-License-Identifier: MIT
-module nanaa.gpu.pack_weight
+module sthen.gpu.pack_weight
 
-// Pure Noqeri BitNet 1.58-bit (b158) ternary packing and unpacking.
-// Layout: 4 ternary weights {-1, 0, +1} per byte, LSB-first:
-//   0b00 (0) ->  0
-//   0b01 (1) -> +1
-//   0b11 (3) -> -1
-//   0b10 (2) -> reserved/noncanonical
+// Canonical BitNet 1.58/T5 packing: five trits {-1,0,+1} per byte.
+// Digits {-1,0,+1} map to {0,1,2}; bytes 243..255 are invalid.
 
-export function b158_storage_bytes(count: usize): usize {
-    return (count + (3 as usize)) / (4 as usize)
+export function t5_storage_bytes(count: usize): usize {
+    return (count + (4 as usize)) / (5 as usize)
 }
 
-export function decode_b158_code(code: u8): int {
-    if code == (1 as u8) { return 1 }
-    if code == (3 as u8) { return -1 }
+function pow3(n: usize): u16 {
+    let p: u16 = 1 as u16
+    let i: usize = 0 as usize
+    while i < n { p = p * (3 as u16); i = i + (1 as usize) }
+    return p
+}
+
+export function decode_t5_digit(digit: u8): int {
+    if digit == (2 as u8) { return 1 }
+    if digit == (0 as u8) { return -1 }
     return 0
 }
 
-export function encode_b158_ternary(q: int): u8 {
-    if q >= 1 { return 1 as u8 }
-    if q <= -1 { return 3 as u8 }
-    return 0 as u8
+export function encode_t5_ternary(q: int): u8 {
+    if q >= 1 { return 2 as u8 }
+    if q <= -1 { return 0 as u8 }
+    return 1 as u8
 }
 
-export function unpack_b158_element(packed: []u8, index: usize): int {
-    let byte_idx: usize = index / (4 as usize)
+export function unpack_t5_element(packed: []u8, index: usize): int {
+    let byte_idx: usize = index / (5 as usize)
     if byte_idx >= len(packed) { return 0 }
-    let shift: u8 = ((index % (4 as usize)) * (2 as usize)) as u8
-    let code: u8 = (packed[byte_idx] >> shift) & (3 as u8)
-    return decode_b158_code(code)
+    let v: u16 = packed[byte_idx] as u16
+    let digit: u8 = ((v / pow3(index % (5 as usize))) % (3 as u16)) as u8
+    return decode_t5_digit(digit)
+}
+
+export function validate_t5(packed: []u8, count: usize): bool {
+    if len(packed) != t5_storage_bytes(count) { return false }
+    let i: usize = 0 as usize
+    while i < len(packed) {
+        if packed[i] >= (243 as u8) { return false }
+        i = i + (1 as usize)
+    }
+    if count == (0 as usize) { return true }
+    let rem: usize = count % (5 as usize)
+    if rem != (0 as usize) {
+        let d: usize = rem
+        while d < (5 as usize) {
+            let v: u16 = packed[len(packed) - (1 as usize)] as u16
+            let digit: u8 = ((v / pow3(d)) % (3 as u16)) as u8
+            if digit != (1 as u8) { return false }
+            d = d + (1 as usize)
+        }
+    }
+    return true
 }

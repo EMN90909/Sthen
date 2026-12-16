@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: MIT
+module sthen.include.kernels
+
+// Software execution strategies, not hardware architecture identifiers.
+export function EXEC_AUTO(): i32 { return 0 }
+export function EXEC_SCALAR(): i32 { return 1 }
+export function EXEC_UNROLLED2(): i32 { return 2 }
+export function EXEC_UNROLLED4(): i32 { return 3 }
+export function EXEC_UNROLLED8(): i32 { return 4 }
+export function EXEC_PACK5(): i32 { return 5 }
+export function EXEC_CHUNKED3(): i32 { return 6 }
+export function EXEC_ACCUMULATOR(): i32 { return 7 }
+
+extern function sthen_set_exec_strategy(strategy: i32): void
+extern function sthen_get_exec_strategy(): i32
+extern function sthen_kernel_storage_bytes(kind: i32, count: usize): usize
+extern function sthen_kernel_support(kind: i32): i32
+extern function sthen_kernel_is_qualified(kind: i32): i32
+extern function sthen_ternary_matvec_strategy_f64(
+    strategy: i32, w_packed: *u8, w_bytes: usize, rows: usize, cols: usize,
+    scale: float, x: *float, out: *float, out_capacity: usize
+): isize
+extern function sthen_kernel_matvec(
+    kind: i32, strategy: i32, w_packed: *u8, w_bytes: usize, rows: usize, cols: usize,
+    x: *float, out: *float, out_capacity: usize
+): isize

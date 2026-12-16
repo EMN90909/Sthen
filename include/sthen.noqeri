@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: MIT
+module sthen.include.api
+
+export function STHEN_OK(): isize { return 0 as isize }
+export function STHEN_ERR_INVALID(): isize { return -1 as isize }
+export function STHEN_ERR_NONFINITE(): isize { return -2 as isize }
+export function STHEN_ERR_ALLOC(): isize { return -3 as isize }
+export function STHEN_ERR_IO(): isize { return -4 as isize }
+export function STHEN_ERR_FORMAT(): isize { return -5 as isize }
+export function STHEN_ERR_UNSUPPORTED(): isize { return -6 as isize }
+export function STHEN_ERR_NOT_QUALIFIED(): isize { return -7 as isize }
+
+extern function sthen_b158_storage_bytes(count: usize): usize
+extern function sthen_quantize_b158(src: *u32, count: usize, dst_packed: *u8, dst_capacity: usize, out_scale: *float): isize
+extern function sthen_dequantize_b158(src_packed: *u8, src_bytes: usize, count: usize, scale: float, dst: *u32, dst_capacity: usize): isize
+extern function sthen_t5_storage_bytes(count: usize): usize
+extern function sthen_validate_t5(src_packed: *u8, src_bytes: usize, count: usize): isize
+extern function sthen_ternary_matvec_f64(w_packed: *u8, w_bytes: usize, rows: usize, cols: usize, scale: float, x: *float, out: *float, out_capacity: usize): isize
+extern function sthen_ternary_gemm_f64(w_packed: *u8, w_bytes: usize, rows: usize, cols: usize, scale: float, x: *float, batch: usize, out: *float, out_capacity: usize): isize
+extern function sthen_compress_nqnx_file(input_path: *u8, output_path: *u8): isize
+extern function sthen_compress_external_dir(input_dir: *u8, output_dir: *u8, keep_norms_f32: i32): isize

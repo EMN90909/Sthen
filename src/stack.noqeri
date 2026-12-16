@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
-module nanaa.stack
+module sthen.stack
 
-// Noqeri Tech Stack contracts for NANAA: Leash, NIR, Etch, Swarm, Loom.
+// Noqeri Tech Stack contracts for STHEN: Leash, NIR, Etch, Swarm, Loom.
 
 export function nq_leash_check(used: usize, req: usize, cap: usize): bool {
     if req > cap { return false }
@@ -16,8 +16,9 @@ export function nq_nir_validate_matvec(rows: usize, cols: usize, budget: u64): b
     return true
 }
 
-export function nq_etch_default_arch(): i32 {
-    // 5 = NANAA_ARCH_SIMD
+export function nq_etch_default_strategy(): i32 {
+    // Strategy 5 is the T5-pack-aligned/vectorization-friendly software path.
+    // ISA selection is deliberately left to the compiler/host runtime.
     return 5
 }
 

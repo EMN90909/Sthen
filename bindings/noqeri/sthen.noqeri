@@ -1,0 +1,21 @@
+module sthen.native
+
+extern function sthen_b158_storage_bytes(count: usize): usize
+extern function sthen_quantize_b158(src: *u32, count: usize, dst_packed: *u8, dst_capacity: usize, out_scale: *float): isize
+extern function sthen_dequantize_b158(src_packed: *u8, src_bytes: usize, count: usize, scale: float, dst: *u32, dst_capacity: usize): isize
+extern function sthen_ternary_matvec_f64(w_packed: *u8, w_bytes: usize, rows: usize, cols: usize, scale: float, x: *float, out: *float, out_capacity: usize): isize
+extern function sthen_ternary_gemm_f64(w_packed: *u8, w_bytes: usize, rows: usize, cols: usize, scale: float, x: *float, batch: usize, out: *float, out_capacity: usize): isize
+extern function sthen_compress_nqnx_file(input_path: *u8, output_path: *u8): isize
+extern function sthen_compress_external_dir(input_dir: *u8, output_dir: *u8, keep_norms_f32: i32): isize
+
+export function b158_storage_bytes(count: usize): usize {
+    return sthen_b158_storage_bytes(count)
+}
+
+export function quantize_b158(src: *u32, count: usize, dst_packed: *u8, dst_capacity: usize, out_scale: *float): isize {
+    return sthen_quantize_b158(src, count, dst_packed, dst_capacity, out_scale)
+}
+
+export function ternary_matvec(w_packed: *u8, w_bytes: usize, rows: usize, cols: usize, scale: float, x: *float, out: *float, out_capacity: usize): isize {
+    return sthen_ternary_matvec_f64(w_packed, w_bytes, rows, cols, scale, x, out, out_capacity)
+}

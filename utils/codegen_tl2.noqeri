@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-module nanaa.utils.codegen_tl2
+module sthen.utils.codegen_tl2
 
 // Noqeri replacement for codegen_tl2.py: TL2 3-weight base-3 LUT codegen & tiling.
 

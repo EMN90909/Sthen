@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
-module nanaa.gpu.model
+module sthen.gpu.model
 
-// Noqeri-native transformer config and layer shape validation for NQNX/NANAA models.
+// Noqeri-native transformer config and layer shape validation for NQNX/STHEN models.
 
 record TransformerConfig {
     vocab: usize

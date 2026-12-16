@@ -1,17 +1,17 @@
 /* SPDX-License-Identifier: MIT
- * Pure C11 CLI for NANAA (Noqeri-Native BitNet 1.58-bit Engine). */
-#include "nanaa.h"
-#include "nanaa_kernels.h"
+ * Pure C11 CLI for STHEN (Noqeri-Native BitNet 1.58-bit Engine). */
+#include "sthen.h"
+#include "sthen_kernels.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 
-extern int nanaa_noqeri_validate_nqnx_header(const uint8_t* buf, size_t len);
-extern int nanaa_noqeri_validate_nqonl_line(const uint8_t* line, size_t len);
-extern int nanaa_noqeri_validate_nqsvb(const uint8_t* buf, size_t len);
-extern intptr_t nanaa_noqeri_count_nqsv_rows(const uint8_t* buf, size_t len);
+extern int sthen_noqeri_validate_nqnx_header(const uint8_t* buf, size_t len);
+extern int sthen_noqeri_validate_nqonl_line(const uint8_t* line, size_t len);
+extern int sthen_noqeri_validate_nqsvb(const uint8_t* buf, size_t len);
+extern intptr_t sthen_noqeri_count_nqsv_rows(const uint8_t* buf, size_t len);
 
 static int is_dir(const char* p) {
     struct stat st;
@@ -59,14 +59,14 @@ static size_t parse_ints(const char* s, int32_t* out, size_t cap) {
 
 static void usage(void) {
     fprintf(stderr,
-        "NANAA - Noqeri-Native BitNet 1.58-bit Engine\n"
+        "STHEN - Noqeri-Native BitNet 1.58-bit Engine\n"
         "Usage:\n"
-        "  nanaa compress <input.nqnx|input_dir> <output.nqnx|output_dir> [--all-weights]\n"
-        "  nanaa inspect <model.nqnx|model_dir>\n"
-        "  nanaa run <model.nqnx> --input <v0,v1,...>\n"
-        "  nanaa generate <model_dir> --tokens <t0,t1,...> [--steps N]\n"
-        "  nanaa parse-nqonl <file.nqonl>\n"
-        "  nanaa parse-nqsv <file.nqsv>\n");
+        "  sthen compress <input.nqnx|input_dir> <output.nqnx|output_dir> [--all-weights]\n"
+        "  sthen inspect <model.nqnx|model_dir>\n"
+        "  sthen run <model.nqnx> --input <v0,v1,...>\n"
+        "  sthen generate <model_dir> --tokens <t0,t1,...> [--steps N]\n"
+        "  sthen parse-nqonl <file.nqonl>\n"
+        "  sthen parse-nqsv <file.nqsv>\n");
 }
 
 int main(int argc, char** argv) {
@@ -77,10 +77,10 @@ int main(int argc, char** argv) {
         int keep_norms = 1;
         for (int i = 4; i < argc; ++i) if (strcmp(argv[i], "--all-weights") == 0) keep_norms = 0;
         intptr_t rc = is_dir(argv[2])
-            ? nanaa_compress_external_dir(argv[2], argv[3], keep_norms)
-            : nanaa_compress_nqnx_file(argv[2], argv[3]);
-        if (rc != NANAA_OK) { fprintf(stderr, "nanaa compress failed with status %ld\n", (long)rc); return 2; }
-        printf("Compressed to BitNet b158: %s\n", argv[3]);
+            ? sthen_compress_external_dir(argv[2], argv[3], keep_norms)
+            : sthen_compress_nqnx_file(argv[2], argv[3]);
+        if (rc != STHEN_OK) { fprintf(stderr, "sthen compress failed with status %ld\n", (long)rc); return 2; }
+        printf("Compressed to canonical BitNet T5: %s\n", argv[3]);
         return 0;
     }
 
@@ -96,7 +96,7 @@ int main(int argc, char** argv) {
         } else {
             size_t len = 0; uint8_t* raw = read_file(argv[2], &len);
             if (!raw) { fprintf(stderr, "failed to read %s\n", argv[2]); return 2; }
-            if (nanaa_noqeri_validate_nqnx_header(raw, len) != 0) { free(raw); fprintf(stderr, "invalid NQNX container\n"); return 2; }
+            if (sthen_noqeri_validate_nqnx_header(raw, len) != 0) { free(raw); fprintf(stderr, "invalid NQNX container\n"); return 2; }
             uint32_t schema = (uint32_t)raw[16]|((uint32_t)raw[17]<<8)|((uint32_t)raw[18]<<16)|((uint32_t)raw[19]<<24);
             uint32_t secs = (uint32_t)raw[20]|((uint32_t)raw[21]<<8)|((uint32_t)raw[22]<<16)|((uint32_t)raw[23]<<24);
             printf("NQNX G1 container: schema=0x%x sections=%u bytes=%zu\n", schema, secs, len);
@@ -111,8 +111,8 @@ int main(int argc, char** argv) {
         for (int i = 3; i + 1 < argc; ++i) {
             if (strcmp(argv[i], "--input") == 0) in_len = parse_doubles(argv[++i], in_buf, 4096);
         }
-        intptr_t rc = nanaa_run_nqnx_file(argv[2], in_buf, in_len, out_buf, 4096, &out_len);
-        if (rc != NANAA_OK) { fprintf(stderr, "nanaa run failed with status %ld\n", (long)rc); return 2; }
+        intptr_t rc = sthen_run_nqnx_file(argv[2], in_buf, in_len, out_buf, 4096, &out_len);
+        if (rc != STHEN_OK) { fprintf(stderr, "sthen run failed with status %ld\n", (long)rc); return 2; }
         for (size_t i = 0; i < out_len; ++i) printf("%s%.17g", i ? "," : "", out_buf[i]);
         printf("\n");
         return 0;
@@ -125,8 +125,8 @@ int main(int argc, char** argv) {
             if (strcmp(argv[i], "--tokens") == 0) plen = parse_ints(argv[++i], prompt, 1024);
             else if (strcmp(argv[i], "--steps") == 0) steps = (size_t)strtoul(argv[++i], NULL, 10);
         }
-        intptr_t rc = nanaa_generate_transformer(argv[2], prompt, plen, steps, out_toks, 1024);
-        if (rc != NANAA_OK) { fprintf(stderr, "nanaa generate failed with status %ld\n", (long)rc); return 2; }
+        intptr_t rc = sthen_generate_transformer(argv[2], prompt, plen, steps, out_toks, 1024);
+        if (rc != STHEN_OK) { fprintf(stderr, "sthen generate failed with status %ld\n", (long)rc); return 2; }
         for (size_t i = 0; i < steps; ++i) printf("%s%d", i ? "," : "", out_toks[i]);
         printf("\n");
         return 0;
@@ -142,7 +142,7 @@ int main(int argc, char** argv) {
             size_t ll = nl ? (size_t)(nl - cur) : (size_t)(end - cur);
             if (ll > 0 && cur[ll - 1] == '\r') ll--;
             if (ll > 0) {
-                if (nanaa_noqeri_validate_nqonl_line((const uint8_t*)cur, ll) != 0) { free(raw); return 2; }
+                if (sthen_noqeri_validate_nqonl_line((const uint8_t*)cur, ll) != 0) { free(raw); return 2; }
                 count++;
             }
             cur = nl ? nl + 1 : end;
@@ -155,7 +155,7 @@ int main(int argc, char** argv) {
     if (strcmp(cmd, "parse-nqsvb") == 0 && argc >= 3) {
         size_t len = 0; uint8_t* raw = read_file(argv[2], &len);
         if (!raw) return 2;
-        if (nanaa_noqeri_validate_nqsvb(raw, len) != 0) { free(raw); fprintf(stderr, "invalid NQSVB001 file\n"); return 2; }
+        if (sthen_noqeri_validate_nqsvb(raw, len) != 0) { free(raw); fprintf(stderr, "invalid NQSVB001 file\n"); return 2; }
         uint32_t slen = (uint32_t)raw[8]|((uint32_t)raw[9]<<8)|((uint32_t)raw[10]<<16)|((uint32_t)raw[11]<<24);
         printf("Valid NQSVB001: schema=%u bytes, total=%zu bytes\n", slen, len);
         free(raw);
@@ -166,7 +166,7 @@ int main(int argc, char** argv) {
         size_t len = 0; uint8_t* raw = read_file(argv[2], &len);
         if (!raw) return 2;
         size_t nrows = 0, ncols = 0; uint32_t ver = 0;
-        if (nanaa_parse_nqsvbe_to_buffers(raw, len, NULL, 0, &nrows, &ncols, &ver) != NANAA_OK) {
+        if (sthen_parse_nqsvbe_to_buffers(raw, len, NULL, 0, &nrows, &ncols, &ver) != STHEN_OK) {
             free(raw); fprintf(stderr, "invalid NQSVB002/NQSVBE01 file\n"); return 2;
         }
         printf("Valid %s: %zu columns, %zu rows, total=%zu bytes\n",
@@ -179,7 +179,7 @@ int main(int argc, char** argv) {
         size_t len = 0; uint8_t* raw = read_file(argv[2], &len);
         if (!raw) return 2;
         size_t rcnt = 0; uint32_t prof = 0;
-        if (nanaa_parse_nqonle_to_tokens(raw, len, NULL, 0, NULL, NULL, 0, NULL, &rcnt, &prof) != NANAA_OK) {
+        if (sthen_parse_nqonle_to_tokens(raw, len, NULL, 0, NULL, NULL, 0, NULL, &rcnt, &prof) != STHEN_OK) {
             free(raw); fprintf(stderr, "invalid NQONLE/NQONLB file\n"); return 2;
         }
         printf("Valid NQONLE/NQONLB: profile=%u, records=%zu, total=%zu bytes\n", prof, rcnt, len);
@@ -190,7 +190,7 @@ int main(int argc, char** argv) {
     if (strcmp(cmd, "parse-nqsv") == 0 && argc >= 3) {
         size_t len = 0; uint8_t* raw = read_file(argv[2], &len);
         if (!raw) return 2;
-        intptr_t rows = nanaa_noqeri_count_nqsv_rows(raw, len);
+        intptr_t rows = sthen_noqeri_count_nqsv_rows(raw, len);
         if (rows < 0) { free(raw); fprintf(stderr, "invalid NQSV file\n"); return 2; }
         size_t cols = 0;
         const char* p = (const char*)raw, *end = p + len;

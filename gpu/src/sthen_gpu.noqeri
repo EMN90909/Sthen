@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: MIT
-module nanaa.gpu
+module sthen.gpu
 
-// Noqeri-native GPU & Compute host bridge for NANAA BitNet 1.58-bit inference.
-// Integrates Leash (bounded buffers), NIR (validated kernel descriptors),
-// Etch (ISA specialization), Swarm (parallel dispatch), and Spark (WGSL compute).
+// Noqeri-native GPU/compute host bridge for Sthen.
+// execution_strategy is a software scheduling strategy, not a hardware ISA id.
 
-extern function nanaa_ternary_matvec_arch_f64(
-    arch: i32,
+extern function sthen_ternary_matvec_strategy_f64(
+    strategy: i32,
     w_packed: *u8,
     w_bytes: usize,
     rows: usize,
@@ -17,9 +16,9 @@ extern function nanaa_ternary_matvec_arch_f64(
     out_capacity: usize
 ): isize
 
-extern function nanaa_kernel_matvec(
+extern function sthen_kernel_matvec(
     kind: i32,
-    arch: i32,
+    strategy: i32,
     w_packed: *u8,
     w_bytes: usize,
     rows: usize,
@@ -35,12 +34,13 @@ record SparkDispatch {
     rows: usize
     cols: usize
     kernel_kind: i32
-    cpu_arch: i32
+    execution_strategy: i32
 }
 
 export function validate_dispatch(d: SparkDispatch): bool {
     if d.rows == (0 as usize) || d.cols == (0 as usize) { return false }
     if d.workgroup_x == (0 as u32) || d.workgroup_y == (0 as u32) { return false }
+    if d.execution_strategy < 0 || d.execution_strategy > 7 { return false }
     return true
 }
 
@@ -54,10 +54,10 @@ export function dispatch_b158_matvec(
     out_capacity: usize
 ): isize {
     if !validate_dispatch(d) { return -1 as isize }
-    let expected: usize = (d.rows * d.cols + (3 as usize)) / (4 as usize)
+    let expected: usize = (d.rows * d.cols + (4 as usize)) / (5 as usize)
     if w_bytes != expected || out_capacity < d.rows { return -1 as isize }
-    return nanaa_ternary_matvec_arch_f64(
-        d.cpu_arch, w_packed, w_bytes, d.rows, d.cols, scale, x, out, out_capacity
+    return sthen_ternary_matvec_strategy_f64(
+        d.execution_strategy, w_packed, w_bytes, d.rows, d.cols, scale, x, out, out_capacity
     )
 }
 
@@ -71,7 +71,7 @@ export function dispatch_kernel_matvec(
 ): isize {
     if !validate_dispatch(d) { return -1 as isize }
     if out_capacity < d.rows { return -1 as isize }
-    return nanaa_kernel_matvec(
-        d.kernel_kind, d.cpu_arch, w_packed, w_bytes, d.rows, d.cols, x, out, out_capacity
+    return sthen_kernel_matvec(
+        d.kernel_kind, d.execution_strategy, w_packed, w_bytes, d.rows, d.cols, x, out, out_capacity
     )
 }

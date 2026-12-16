@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-module nanaa.utils.convert_model
+module sthen.utils.convert_model
 
 // Noqeri replacement for convert*.py, preprocess-huggingface-bitnet.py, and quantize_embeddings.py.
 // Handles tensor alignment, b158/i2_s storage sizing, and embedding quantization budgets.

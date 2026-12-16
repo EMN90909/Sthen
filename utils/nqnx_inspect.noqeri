@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-module nanaa.utils.inspect
+module sthen.utils.inspect
 
 // Pure Noqeri inspection utilities for NQNX G1, NQONL, NQSV, and NQSVB001.
 

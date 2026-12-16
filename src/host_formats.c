@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: MIT
- * Pure C11 POSIX I/O, SHA-256, NQON/NQONL/NQSV/NQNX G1 & transformer runtime for NANAA.
- * Zero C++ dependencies. Uses Noqeri-emitted nanaa_noqeri_fnv1a_64 / validate_nqnx_header / ternary_matvec. */
+ * Pure C11 POSIX I/O, SHA-256, NQON/NQONL/NQSV/NQNX G1 & transformer runtime for STHEN.
+ * Zero C++ dependencies. Uses Noqeri-emitted sthen_noqeri_fnv1a_64 / validate_nqnx_header / ternary_matvec. */
 #define _POSIX_C_SOURCE 200809L
-#include "nanaa.h"
-#include "nanaa_kernels.h"
+#include "sthen.h"
+#include "sthen_kernels.h"
 
 #include <brotli/decode.h>
 #include <ctype.h>
@@ -16,12 +16,12 @@
 #include <string.h>
 #include <sys/stat.h>
 
-extern uint64_t nanaa_noqeri_fnv1a_64(const uint8_t* data, size_t len);
-extern int nanaa_noqeri_validate_nqnx_header(const uint8_t* buf, size_t len);
-extern int nanaa_noqeri_validate_b158(const uint8_t* packed, size_t bytes, size_t count);
-extern int nanaa_noqeri_validate_nqonl_line(const uint8_t* line, size_t len);
-extern int nanaa_noqeri_validate_nqsvbe(const uint8_t* buf, size_t len);
-extern int nanaa_noqeri_validate_nqonle(const uint8_t* buf, size_t len);
+extern uint64_t sthen_noqeri_fnv1a_64(const uint8_t* data, size_t len);
+extern int sthen_noqeri_validate_nqnx_header(const uint8_t* buf, size_t len);
+extern int sthen_noqeri_validate_i2(const uint8_t* packed, size_t bytes, size_t count);
+extern int sthen_noqeri_validate_nqonl_line(const uint8_t* line, size_t len);
+extern int sthen_noqeri_validate_nqsvbe(const uint8_t* buf, size_t len);
+extern int sthen_noqeri_validate_nqonle(const uint8_t* buf, size_t len);
 
 /* --- SHA-256 --- */
 static void sha256_hex(const uint8_t* data, size_t len, char out_hex[65]) {
@@ -328,7 +328,7 @@ static int parse_nqon_c(const char* text, size_t len, NqVal* out) {
 }
 
 static int parse_nqonl_c(const char* line, size_t len, NqVal* out) {
-    if (nanaa_noqeri_validate_nqonl_line((const uint8_t*)line, len) != 0) return -1;
+    if (sthen_noqeri_validate_nqonl_line((const uint8_t*)line, len) != 0) return -1;
     PState p = {line, 0, len, 0};
     p_skip(&p);
     size_t save = p.i;
@@ -447,9 +447,9 @@ static int unpack_f32(const uint8_t* b, size_t len, const char* dt, size_t cnt, 
             int8_t q=(nib>=8)?(int8_t)nib-16:(int8_t)nib; out[i]=(float)((double)q*sc);
         }
     } else if (strcmp(dt, "b158") == 0) {
-        return (nanaa_dequantize_b158(b, len, cnt, sc, out, cnt) == NANAA_OK) ? 0 : -1;
+        return (sthen_dequantize_i2(b, len, cnt, sc, out, cnt) == STHEN_OK) ? 0 : -1;
     } else if (strcmp(dt, "t5") == 0) {
-        return (nanaa_dequantize_t5(b, len, cnt, sc, out, cnt) == NANAA_OK) ? 0 : -1;
+        return (sthen_dequantize_t5(b, len, cnt, sc, out, cnt) == STHEN_OK) ? 0 : -1;
     } else return -1;
     return 0;
 }
@@ -463,7 +463,7 @@ static size_t shape_cnt(const NqVal* sh) {
 
 static int parse_nqnx_meta(const uint8_t* raw, size_t raw_len, uint32_t* out_schema,
                            const uint8_t** out_w, size_t* out_wlen, NqVal* out_meta) {
-    if (nanaa_noqeri_validate_nqnx_header(raw, raw_len) != 0) return -1;
+    if (sthen_noqeri_validate_nqnx_header(raw, raw_len) != 0) return -1;
     uint32_t schema = rd32(raw + 16);
     uint32_t sec_cnt = rd32(raw + 20);
     const uint8_t* meta_p = NULL; size_t meta_l = 0;
@@ -513,18 +513,18 @@ static int parse_nqnx_meta(const uint8_t* raw, size_t raw_len, uint32_t* out_sch
     return parse_nqon_c((const char*)meta_p, meta_l, out_meta);
 }
 
-intptr_t nanaa_compress_nqnx_file(const char* input_path, const char* output_path) {
-    if (!input_path || !output_path) return NANAA_ERR_INVALID;
+intptr_t sthen_compress_nqnx_file(const char* input_path, const char* output_path) {
+    if (!input_path || !output_path) return STHEN_ERR_INVALID;
     size_t raw_len = 0; uint8_t* raw = read_all(input_path, &raw_len);
-    if (!raw) return NANAA_ERR_IO;
+    if (!raw) return STHEN_ERR_IO;
     uint32_t schema = 0; const uint8_t* wsec = NULL; size_t wsec_len = 0; NqVal meta = nq_make(NQ_NULL);
     if (parse_nqnx_meta(raw, raw_len, &schema, &wsec, &wsec_len, &meta) != 0) {
-        free(raw); nq_free(&meta); return NANAA_ERR_FORMAT;
+        free(raw); nq_free(&meta); return STHEN_ERR_FORMAT;
     }
 
     NqVal* inits = NULL;
     for (size_t i=0; i<meta.obj_len; ++i) if (strcmp(meta.keys[i], "initializers")==0) inits = &meta.vals[i];
-    if (!inits || inits->kind != NQ_ARR) { free(raw); nq_free(&meta); return NANAA_ERR_FORMAT; }
+    if (!inits || inits->kind != NQ_ARR) { free(raw); nq_free(&meta); return STHEN_ERR_FORMAT; }
 
     NqVal s_str = nq_make(NQ_STR); s_str.sval = cstrdup("nqnx-model-2"); nq_set(&meta, "schema", s_str);
     NqVal o_int = nq_make(NQ_INT); o_int.ival = 2; o_int.dval = 2.0; nq_set(&meta, "opset", o_int);
@@ -537,13 +537,13 @@ intptr_t nanaa_compress_nqnx_file(const char* input_path, const char* output_pat
         size_t off = (size_t)nq_get(init, "offset")->ival;
         size_t len = (size_t)nq_get(init, "length")->ival;
         const NqVal* scv = nq_get(init, "scale");
-        if (off + len > wsec_len) { free(new_w); free(raw); nq_free(&meta); return NANAA_ERR_FORMAT; }
+        if (off + len > wsec_len) { free(new_w); free(raw); nq_free(&meta); return STHEN_ERR_FORMAT; }
 
         float* f32 = (float*)malloc(cnt * sizeof(float));
         if (unpack_f32(wsec + off, len, dt, cnt, scv ? scv->dval : 0.0, scv != NULL, f32) != 0) {
-            free(f32); free(new_w); free(raw); nq_free(&meta); return NANAA_ERR_FORMAT;
+            free(f32); free(new_w); free(raw); nq_free(&meta); return STHEN_ERR_FORMAT;
         }
-        size_t p_len = nanaa_t5_storage_bytes(cnt);
+        size_t p_len = sthen_t5_storage_bytes(cnt);
         size_t aligned_off = (new_w_len + 63) & ~(size_t)63;
         if (aligned_off + p_len > new_w_cap) {
             new_w_cap = (aligned_off + p_len) * 2 + 64;
@@ -551,8 +551,8 @@ intptr_t nanaa_compress_nqnx_file(const char* input_path, const char* output_pat
         }
         if (aligned_off > new_w_len) memset(new_w + new_w_len, 0, aligned_off - new_w_len);
         double scale = 1.0;
-        if (nanaa_quantize_t5(f32, cnt, new_w + aligned_off, p_len, &scale) != NANAA_OK) {
-            free(f32); free(new_w); free(raw); nq_free(&meta); return NANAA_ERR_NONFINITE;
+        if (sthen_quantize_t5(f32, cnt, new_w + aligned_off, p_len, &scale) != STHEN_OK) {
+            free(f32); free(new_w); free(raw); nq_free(&meta); return STHEN_ERR_NONFINITE;
         }
         free(f32);
         new_w_len = aligned_off + p_len;
@@ -596,15 +596,15 @@ intptr_t nanaa_compress_nqnx_file(const char* input_path, const char* output_pat
     wr16(out+96, 0x101); wr16(out+98, 0); wr32(out+100, 64); wr64(out+104, w_off); wr64(out+112, new_w_len); wr64(out+120, new_w_len);
     memcpy(out + m_off, sb.data, sb.len);
     if (new_w_len) memcpy(out + w_off, new_w, new_w_len);
-    wr64(out+56, nanaa_noqeri_fnv1a_64(out + pay_off, (size_t)(total - pay_off)));
+    wr64(out+56, sthen_noqeri_fnv1a_64(out + pay_off, (size_t)(total - pay_off)));
 
     int wrc = write_all(output_path, out, (size_t)total);
     free(out); free(sb.data); free(new_w); free(raw); nq_free(&meta);
-    return (wrc == 0) ? NANAA_OK : NANAA_ERR_IO;
+    return (wrc == 0) ? STHEN_OK : STHEN_ERR_IO;
 }
 
-intptr_t nanaa_compress_external_dir(const char* input_dir, const char* output_dir, int keep_norms_f32) {
-    if (!input_dir || !output_dir) return NANAA_ERR_INVALID;
+intptr_t sthen_compress_external_dir(const char* input_dir, const char* output_dir, int keep_norms_f32) {
+    if (!input_dir || !output_dir) return STHEN_ERR_INVALID;
     char pbuf[1024]; snprintf(pbuf, sizeof(pbuf), "%s/model.nqonl", input_dir);
     size_t mlen = 0; uint8_t* mraw = read_all(pbuf, &mlen);
     NqVal cfg = nq_make(NQ_NULL), tdescs = nq_make(NQ_ARR);
@@ -615,7 +615,7 @@ intptr_t nanaa_compress_external_dir(const char* input_dir, const char* output_d
             size_t ll = nl ? (size_t)(nl - cur) : (size_t)(end - cur);
             if (ll > 0) {
                 NqVal r;
-                if (parse_nqonl_c(cur, ll, &r) != 0) { free(mraw); nq_free(&cfg); nq_free(&tdescs); return NANAA_ERR_FORMAT; }
+                if (parse_nqonl_c(cur, ll, &r) != 0) { free(mraw); nq_free(&cfg); nq_free(&tdescs); return STHEN_ERR_FORMAT; }
                 const NqVal* rec = nq_get(&r, "record");
                 if (!got_hdr && rec && strcmp(rec->sval, "model")==0) { cfg = nq_clone(nq_get(&r, "config")); got_hdr = 1; }
                 else if (got_hdr && rec && strcmp(rec->sval, "tensor")==0) { nq_push(&tdescs, nq_clone(nq_get(&r, "value"))); }
@@ -624,13 +624,13 @@ intptr_t nanaa_compress_external_dir(const char* input_dir, const char* output_d
             cur = nl ? nl + 1 : end;
         }
         free(mraw);
-        if (!got_hdr) { nq_free(&cfg); nq_free(&tdescs); return NANAA_ERR_FORMAT; }
+        if (!got_hdr) { nq_free(&cfg); nq_free(&tdescs); return STHEN_ERR_FORMAT; }
     } else {
         snprintf(pbuf, sizeof(pbuf), "%s/model.nqon", input_dir);
         mraw = read_all(pbuf, &mlen);
-        if (!mraw) return NANAA_ERR_IO;
+        if (!mraw) return STHEN_ERR_IO;
         NqVal m;
-        if (parse_nqon_c((const char*)mraw, mlen, &m) != 0) { free(mraw); return NANAA_ERR_FORMAT; }
+        if (parse_nqon_c((const char*)mraw, mlen, &m) != 0) { free(mraw); return STHEN_ERR_FORMAT; }
         free(mraw);
         cfg = nq_clone(nq_get(&m, "config"));
         tdescs = nq_clone(nq_get(&m, "tensors"));
@@ -656,26 +656,26 @@ intptr_t nanaa_compress_external_dir(const char* input_dir, const char* output_d
 
         char wpath[1024]; snprintf(wpath, sizeof(wpath), "%s/%s", input_dir, file);
         size_t wlen = 0; uint8_t* wraw = read_all(wpath, &wlen);
-        if (!wraw) { free(sb.data); nq_free(&cfg); nq_free(&tdescs); return NANAA_ERR_IO; }
+        if (!wraw) { free(sb.data); nq_free(&cfg); nq_free(&tdescs); return STHEN_ERR_IO; }
         char hbuf[65]; sha256_hex(wraw, wlen, hbuf);
-        if (strcmp(hbuf, sha) != 0) { free(wraw); free(sb.data); nq_free(&cfg); nq_free(&tdescs); return NANAA_ERR_FORMAT; }
+        if (strcmp(hbuf, sha) != 0) { free(wraw); free(sb.data); nq_free(&cfg); nq_free(&tdescs); return STHEN_ERR_FORMAT; }
 
         size_t cnt = shape_cnt(shape);
         float* f32 = (float*)malloc(cnt * sizeof(float));
         if (unpack_f32(wraw, wlen, dtype, cnt, scv ? scv->dval : 0.0, scv != NULL, f32) != 0) {
-            free(f32); free(wraw); free(sb.data); nq_free(&cfg); nq_free(&tdescs); return NANAA_ERR_FORMAT;
+            free(f32); free(wraw); free(sb.data); nq_free(&cfg); nq_free(&tdescs); return STHEN_ERR_FORMAT;
         }
         free(wraw);
 
         int is_norm = (shape->arr_len == 1);
         const char* ndt = (keep_norms_f32 && is_norm) ? "f32" : "t5";
-        size_t out_len = strcmp(ndt, "f32") == 0 ? cnt * 4 : nanaa_t5_storage_bytes(cnt);
+        size_t out_len = strcmp(ndt, "f32") == 0 ? cnt * 4 : sthen_t5_storage_bytes(cnt);
         uint8_t* out_w = (uint8_t*)malloc(out_len);
         double new_sc = 1.0;
         if (strcmp(ndt, "f32") == 0) {
             for (size_t j = 0; j < cnt; ++j) { uint32_t u=0; memcpy(&u, &f32[j], 4); wr32(out_w + j * 4, u); }
         } else {
-            nanaa_quantize_t5(f32, cnt, out_w, out_len, &new_sc);
+            sthen_quantize_t5(f32, cnt, out_w, out_len, &new_sc);
         }
         free(f32);
 
@@ -703,7 +703,7 @@ intptr_t nanaa_compress_external_dir(const char* input_dir, const char* output_d
     snprintf(pbuf, sizeof(pbuf), "%s/model.nqonl", output_dir);
     int rc = write_all(pbuf, (const uint8_t*)sb.data, sb.len);
     free(sb.data); nq_free(&cfg); nq_free(&tdescs);
-    return (rc == 0) ? NANAA_OK : NANAA_ERR_IO;
+    return (rc == 0) ? STHEN_OK : STHEN_ERR_IO;
 }
 
 /* --- NQNX G1 Graph Executor --- */
@@ -716,15 +716,15 @@ static GSlot* g_find(GSlot* env, size_t n, const char* name) {
     return NULL;
 }
 
-intptr_t nanaa_run_nqnx_file(
+intptr_t sthen_run_nqnx_file(
     const char* model_path, const double* input_data, size_t input_len,
     double* output_data, size_t output_capacity, size_t* out_len) {
-    if (!model_path || !out_len) return NANAA_ERR_INVALID;
+    if (!model_path || !out_len) return STHEN_ERR_INVALID;
     size_t raw_len = 0; uint8_t* raw = read_all(model_path, &raw_len);
-    if (!raw) return NANAA_ERR_IO;
+    if (!raw) return STHEN_ERR_IO;
     uint32_t schema = 0; const uint8_t* wsec = NULL; size_t wsec_len = 0; NqVal meta = nq_make(NQ_NULL);
     if (parse_nqnx_meta(raw, raw_len, &schema, &wsec, &wsec_len, &meta) != 0) {
-        free(raw); nq_free(&meta); return NANAA_ERR_FORMAT;
+        free(raw); nq_free(&meta); return STHEN_ERR_FORMAT;
     }
 
     const NqVal* inits = nq_get(&meta, "initializers");
@@ -732,7 +732,7 @@ intptr_t nanaa_run_nqnx_file(
     const NqVal* nodes = nq_get(&meta, "nodes");
     const NqVal* outputs = nq_get(&meta, "outputs");
     if (!inits || !inputs || !nodes || !outputs || inputs->arr_len != 1 || outputs->arr_len == 0) {
-        free(raw); nq_free(&meta); return NANAA_ERR_FORMAT;
+        free(raw); nq_free(&meta); return STHEN_ERR_FORMAT;
     }
 
     size_t cap = inits->arr_len + inputs->arr_len + nodes->arr_len + 4;
@@ -758,8 +758,8 @@ intptr_t nanaa_run_nqnx_file(
         env[env_n].packing = 0;
         if (strcmp(dt, "t5") == 0) {
             if (off > wsec_len || len > wsec_len - off ||
-                nanaa_validate_t5(wsec + off, len, cnt) != NANAA_OK) {
-                for(size_t j=0;j<env_n;++j){free(env[j].name);free(env[j].data);} free(env); free(raw); nq_free(&meta); return NANAA_ERR_FORMAT;
+                sthen_validate_t5(wsec + off, len, cnt) != STHEN_OK) {
+                for(size_t j=0;j<env_n;++j){free(env[j].name);free(env[j].data);} free(env); free(raw); nq_free(&meta); return STHEN_ERR_FORMAT;
             }
             env[env_n].packed = wsec + off;
             env[env_n].packed_len = len;
@@ -769,7 +769,7 @@ intptr_t nanaa_run_nqnx_file(
         }
         float* f32 = (float*)malloc(cnt * sizeof(float));
         if (unpack_f32(wsec + off, len, dt, cnt, scv ? scv->dval : 0.0, scv != NULL, f32) != 0) {
-            free(f32); for(size_t j=0;j<env_n;++j){free(env[j].name);free(env[j].data);} free(env); free(raw); nq_free(&meta); return NANAA_ERR_FORMAT;
+            free(f32); for(size_t j=0;j<env_n;++j){free(env[j].name);free(env[j].data);} free(env); free(raw); nq_free(&meta); return STHEN_ERR_FORMAT;
         }
         double* d = (double*)malloc(cnt * sizeof(double));
         for (size_t j=0; j<cnt; ++j) d[j] = (double)f32[j];
@@ -782,7 +782,7 @@ intptr_t nanaa_run_nqnx_file(
         const NqVal* inp = &inputs->arr[0];
         const NqVal* sh = nq_get(inp, "shape");
         size_t cnt = shape_cnt(sh);
-        if (cnt != input_len) { for(size_t j=0;j<env_n;++j){free(env[j].name);free(env[j].data);} free(env); free(raw); nq_free(&meta); return NANAA_ERR_INVALID; }
+        if (cnt != input_len) { for(size_t j=0;j<env_n;++j){free(env[j].name);free(env[j].data);} free(env); free(raw); nq_free(&meta); return STHEN_ERR_INVALID; }
         double* d = (double*)malloc(cnt * sizeof(double));
         memcpy(d, input_data, cnt * sizeof(double));
         env[env_n].name = cstrdup(nq_get(inp, "name")->sval);
@@ -801,7 +801,7 @@ intptr_t nanaa_run_nqnx_file(
         GSlot O = {cstrdup(oname), A->r, A->c, A->count, NULL};
         if (strcmp(op, "MatMul")==0 && B && B->packing == 2) {
             if (!A->data || B->r != A->c) {
-                free(O.name); for(size_t j=0;j<env_n;++j){free(env[j].name);free(env[j].data);} free(env); free(raw); nq_free(&meta); return NANAA_ERR_FORMAT;
+                free(O.name); for(size_t j=0;j<env_n;++j){free(env[j].name);free(env[j].data);} free(env); free(raw); nq_free(&meta); return STHEN_ERR_FORMAT;
             }
             O.r = A->r; O.c = B->c; O.count = O.r * O.c;
             O.data = (double*)calloc(O.count, sizeof(double));
@@ -821,7 +821,7 @@ intptr_t nanaa_run_nqnx_file(
             }
         } else if (strcmp(op, "MatMul")==0 && B) {
             if (!A->data || !B->data) {
-                free(O.name); for(size_t j=0;j<env_n;++j){free(env[j].name);free(env[j].data);} free(env); free(raw); nq_free(&meta); return NANAA_ERR_FORMAT;
+                free(O.name); for(size_t j=0;j<env_n;++j){free(env[j].name);free(env[j].data);} free(env); free(raw); nq_free(&meta); return STHEN_ERR_FORMAT;
             }
             O.r = A->r; O.c = B->c; O.count = O.r * O.c;
             O.data = (double*)calloc(O.count, sizeof(double));
@@ -844,8 +844,8 @@ intptr_t nanaa_run_nqnx_file(
 
     GSlot* out_s = g_find(env, env_n, outputs->arr[0].sval);
     *out_len = out_s->count;
-    intptr_t rc = (output_capacity >= *out_len) ? NANAA_OK : NANAA_ERR_INVALID;
-    if (rc == NANAA_OK && *out_len > 0 && output_data) memcpy(output_data, out_s->data, *out_len * sizeof(double));
+    intptr_t rc = (output_capacity >= *out_len) ? STHEN_OK : STHEN_ERR_INVALID;
+    if (rc == STHEN_OK && *out_len > 0 && output_data) memcpy(output_data, out_s->data, *out_len * sizeof(double));
     for (size_t j=0; j<env_n; ++j) { free(env[j].name); free(env[j].data); }
     free(env); free(raw); nq_free(&meta);
     return rc;
@@ -862,14 +862,33 @@ static ExtT* find_ext(ExtT* ts, size_t n, const char* name) {
     return NULL;
 }
 
+static int ext_i2_matvec(const ExtT* w, const double* x, double* out) {
+    if (!w || !x || !out || !w->b158_raw || w->rows == 0 || w->cols == 0) return -1;
+    if (w->rows > SIZE_MAX / w->cols) return -1;
+    const size_t count = w->rows * w->cols;
+    if (w->b158_len != sthen_i2_storage_bytes(count) ||
+        sthen_noqeri_validate_i2(w->b158_raw, w->b158_len, count) != 0) return -1;
+    for (size_t r = 0; r < w->rows; ++r) {
+        double acc = 0.0;
+        const size_t base = r * w->cols;
+        for (size_t col = 0; col < w->cols; ++col) {
+            const size_t idx = base + col;
+            const uint8_t code = (w->b158_raw[idx >> 2] >> ((idx & 3U) * 2U)) & 3U;
+            if (code == 1U) acc += x[col];
+            else if (code == 3U) acc -= x[col];
+            else if (code == 2U) return -1;
+        }
+        out[r] = acc * w->scale;
+    }
+    return 0;
+}
+
 static int ext_matvec(const ExtT* w, const double* x, double* out) {
-    if (w->is_b158) {
-        return (nanaa_ternary_matvec_f64(w->b158_raw, w->b158_len, w->rows, w->cols, w->scale, x, out, w->rows) == NANAA_OK) ? 0 : -1;
-    }
+    if (w->is_b158) return ext_i2_matvec(w, x, out);
     if (w->is_t5) {
-        return (nanaa_ternary_matvec_t5_f64(w->t5_raw, w->t5_len, w->rows, w->cols, w->scale, x, out, w->rows) == NANAA_OK) ? 0 : -1;
+        return (sthen_ternary_matvec_t5_f64(w->t5_raw, w->t5_len, w->rows, w->cols, w->scale, x, out, w->rows) == STHEN_OK) ? 0 : -1;
     }
-    for (size_t r=0; r<w->rows; ++r) out[r] = nanaa_dot_f64(w->f64 + r * w->cols, x, w->cols, NANAA_ARCH_AUTO);
+    for (size_t r=0; r<w->rows; ++r) out[r] = sthen_dot_f64(w->f64 + r * w->cols, x, w->cols, STHEN_EXEC_AUTO);
     return 0;
 }
 
@@ -890,10 +909,10 @@ static void ext_rmsnorm(const ExtT* w, const double* x, double* out, size_t n, d
     }
 }
 
-intptr_t nanaa_generate_transformer(
+intptr_t sthen_generate_transformer(
     const char* model_dir, const int32_t* prompt_tokens, size_t prompt_len,
     size_t new_tokens, int32_t* out_tokens, size_t out_capacity) {
-    if (!model_dir || !prompt_tokens || prompt_len == 0 || out_capacity < new_tokens) return NANAA_ERR_INVALID;
+    if (!model_dir || !prompt_tokens || prompt_len == 0 || out_capacity < new_tokens) return STHEN_ERR_INVALID;
     char pbuf[1024]; snprintf(pbuf, sizeof(pbuf), "%s/model.nqonl", model_dir);
     size_t mlen = 0; uint8_t* mraw = read_all(pbuf, &mlen);
     NqVal cfg = nq_make(NQ_NULL), tdescs = nq_make(NQ_ARR);
@@ -903,7 +922,7 @@ intptr_t nanaa_generate_transformer(
             const char* nl=(const char*)memchr(cur,'\n',(size_t)(end-cur));
             size_t ll=nl?(size_t)(nl-cur):(size_t)(end-cur);
             if (ll>0) {
-                NqVal r; if (parse_nqonl_c(cur,ll,&r)!=0){free(mraw);nq_free(&cfg);nq_free(&tdescs);return NANAA_ERR_FORMAT;}
+                NqVal r; if (parse_nqonl_c(cur,ll,&r)!=0){free(mraw);nq_free(&cfg);nq_free(&tdescs);return STHEN_ERR_FORMAT;}
                 const NqVal* rec=nq_get(&r,"record");
                 if (!got && rec && strcmp(rec->sval,"model")==0){cfg=nq_clone(nq_get(&r,"config"));got=1;}
                 else if (got && rec && strcmp(rec->sval,"tensor")==0){nq_push(&tdescs,nq_clone(nq_get(&r,"value")));}
@@ -911,8 +930,8 @@ intptr_t nanaa_generate_transformer(
             }
             cur=nl?nl+1:end;
         }
-        free(mraw); if (!got){nq_free(&cfg);nq_free(&tdescs);return NANAA_ERR_FORMAT;}
-    } else return NANAA_ERR_IO;
+        free(mraw); if (!got){nq_free(&cfg);nq_free(&tdescs);return STHEN_ERR_FORMAT;}
+    } else return STHEN_ERR_IO;
 
     size_t vocab=(size_t)nq_get(&cfg,"vocab")->ival, hidden=(size_t)nq_get(&cfg,"hidden")->ival;
     size_t heads=(size_t)nq_get(&cfg,"heads")->ival, layers=(size_t)nq_get(&cfg,"layers")->ival;
@@ -920,7 +939,7 @@ intptr_t nanaa_generate_transformer(
     double eps=nq_get(&cfg,"epsilon")->dval, rope_theta=nq_get(&cfg,"rope_theta")->dval;
     nq_free(&cfg);
     if (!vocab || !hidden || !heads || hidden % heads != 0 || prompt_len + new_tokens > context) {
-        nq_free(&tdescs); return NANAA_ERR_FORMAT;
+        nq_free(&tdescs); return STHEN_ERR_FORMAT;
     }
     size_t hd = hidden / heads;
 
@@ -939,7 +958,7 @@ intptr_t nanaa_generate_transformer(
         char wpath[1024]; snprintf(wpath, sizeof(wpath), "%s/%s", model_dir, nq_get(td, "file")->sval);
         size_t wlen = 0; uint8_t* wraw = read_all(wpath, &wlen);
         char hbuf[65]; sha256_hex(wraw, wlen, hbuf);
-        if (!wraw || strcmp(hbuf, nq_get(td, "sha256")->sval) != 0) { free(wraw); return NANAA_ERR_FORMAT; }
+        if (!wraw || strcmp(hbuf, nq_get(td, "sha256")->sval) != 0) { free(wraw); return STHEN_ERR_FORMAT; }
         if (strcmp(dt, "b158") == 0) {
             ts[i].is_b158 = 1; ts[i].b158_raw = wraw; ts[i].b158_len = wlen;
         } else if (strcmp(dt, "t5") == 0) {
@@ -981,7 +1000,7 @@ intptr_t nanaa_generate_transformer(
     size_t pos = 0;
     for (size_t step = 0; step < prompt_len + new_tokens; ++step) {
         int32_t tok = (step < prompt_len) ? prompt_tokens[step] : out_tokens[step - prompt_len];
-        if (tok < 0 || (size_t)tok >= vocab) return NANAA_ERR_FORMAT;
+        if (tok < 0 || (size_t)tok >= vocab) return STHEN_ERR_FORMAT;
         if (emb->is_b158 || emb->is_t5) {
             size_t base = (size_t)tok * hidden;
             for (size_t i=0; i<hidden; ++i) {
@@ -1018,7 +1037,7 @@ intptr_t nanaa_generate_transformer(
             for (size_t h=0; h<heads; ++h) {
                 double mx = -INFINITY;
                 for (size_t t=0; t<=pos; ++t) {
-                    double dot = nanaa_dot_f64(q + h*hd, k_cache + (l*context+t)*hidden + h*hd, hd, NANAA_ARCH_AUTO);
+                    double dot = sthen_dot_f64(q + h*hd, k_cache + (l*context+t)*hidden + h*hd, hd, STHEN_EXEC_AUTO);
                     scores[t] = dot * isd; if (scores[t] > mx) mx = scores[t];
                 }
                 double sum = 0.0;
@@ -1053,10 +1072,10 @@ intptr_t nanaa_generate_transformer(
     for (size_t i=0; i<tn; ++i) { free(ts[i].name); free(ts[i].b158_raw); free(ts[i].t5_raw); free(ts[i].f64); }
     free(ts); free(k_cache); free(v_cache); free(x); free(z); free(q); free(k); free(v);
     free(att); free(o_proj); free(g); free(up); free(ffn_in); free(down); free(logits); free(scores); free(inv_freq);
-    return NANAA_OK;
+    return STHEN_OK;
 }
 
-/* --- Direct Zero-Intermediate NQSVBE & NQONLE Buffer Parsers for NANAA --- */
+/* --- Direct Zero-Intermediate NQSVBE & NQONLE Buffer Parsers for STHEN --- */
 static int na_rd_uv(const uint8_t** p, const uint8_t* end, uint64_t* out) {
     uint64_t v = 0; int s = 0;
     while (*p < end && s < 64) {
@@ -1134,18 +1153,18 @@ static int na_bitunpack_u64(const uint8_t* src, size_t src_len, size_t n, uint8_
     return 0;
 }
 
-intptr_t nanaa_parse_nqsvbe_to_buffers(
-    const uint8_t* buf, size_t len, NanaaColOut* cols_out, size_t max_cols,
+intptr_t sthen_parse_nqsvbe_to_buffers(
+    const uint8_t* buf, size_t len, SthenColOut* cols_out, size_t max_cols,
     size_t* out_nrows, size_t* out_ncols, uint32_t* out_format_ver) {
-    if (!buf) return NANAA_ERR_INVALID;
-    int fmt = nanaa_noqeri_validate_nqsvbe(buf, len);
-    if (fmt < 1) return NANAA_ERR_FORMAT;
+    if (!buf) return STHEN_ERR_INVALID;
+    int fmt = sthen_noqeri_validate_nqsvbe(buf, len);
+    if (fmt < 1) return STHEN_ERR_FORMAT;
     if (out_format_ver) *out_format_ver = (uint32_t)fmt;
     if (fmt == 1) {
         /* NQSVB001 schema length */
         if (out_nrows) *out_nrows = 0;
         if (out_ncols) *out_ncols = 0;
-        return NANAA_OK;
+        return STHEN_OK;
     }
 
     const uint8_t *sch_p=NULL, *dict_p=NULL, *idx_p=NULL, *pay_p=NULL;
@@ -1158,27 +1177,27 @@ intptr_t nanaa_parse_nqsvbe_to_buffers(
         for (uint32_t i=0; i<sc; ++i) {
             const uint8_t* e = buf + 64 + i * 32;
             uint16_t k = rd16(e); uint64_t off = rd64(e+8), sz = rd64(e+16);
-            if (off + sz > len) return NANAA_ERR_FORMAT;
+            if (off + sz > len) return STHEN_ERR_FORMAT;
             if (k == 0x200) { sch_p = buf+off; sch_l = (size_t)sz; }
             else if (k == 0x201) { dict_p = buf+off; dict_l = (size_t)sz; }
             else if (k == 0x202) { idx_p = buf+off; idx_l = (size_t)sz; }
             else if (k == 0x203) { pay_p = buf+off; pay_l = (size_t)sz; }
         }
     }
-    if (!sch_p || sch_l < 24 || !idx_p || !pay_p) return NANAA_ERR_FORMAT;
+    if (!sch_p || sch_l < 24 || !idx_p || !pay_p) return STHEN_ERR_FORMAT;
     const uint8_t *sp = sch_p + 8, *send = sch_p + sch_l;
     uint64_t nrows = rd64(sp); sp += 8; sp += 4;
     uint16_t ncols = rd16(sp); sp += 4;
     if (out_nrows) *out_nrows = (size_t)nrows;
     if (out_ncols) *out_ncols = ncols;
-    if (!cols_out) return NANAA_OK;
-    if (ncols > max_cols) return NANAA_ERR_INVALID;
+    if (!cols_out) return STHEN_OK;
+    if (ncols > max_cols) return STHEN_ERR_INVALID;
 
     uint8_t* ctypes = (uint8_t*)calloc(ncols, 1);
     for (uint16_t c=0; c<ncols; ++c) {
-        if (sp + 2 > send) { free(ctypes); return NANAA_ERR_FORMAT; }
+        if (sp + 2 > send) { free(ctypes); return STHEN_ERR_FORMAT; }
         uint16_t nl = rd16(sp); sp += 2;
-        if (sp + nl + 27 > send) { free(ctypes); return NANAA_ERR_FORMAT; }
+        if (sp + nl + 27 > send) { free(ctypes); return STHEN_ERR_FORMAT; }
         sp += nl; ctypes[c] = *sp; sp += 27;
     }
 
@@ -1189,17 +1208,17 @@ intptr_t nanaa_parse_nqsvbe_to_buffers(
         uint64_t bfirst=rd64(ip); uint32_t bcnt=rd32(ip+8); uint64_t boff=rd64(ip+12); uint32_t blen=rd32(ip+20);
         (void)bfirst;
         ip += 32 + ncols;
-        if (boff + blen > pay_l) { free(ctypes); return NANAA_ERR_FORMAT; }
+        if (boff + blen > pay_l) { free(ctypes); return STHEN_ERR_FORMAT; }
         const uint8_t *p = pay_p + boff, *end = p + blen;
         for (uint16_t c=0; c<ncols; ++c) {
-            if (p >= end) { free(ctypes); return NANAA_ERR_FORMAT; }
+            if (p >= end) { free(ctypes); return STHEN_ERR_FORMAT; }
             uint8_t vmode = *p++;
             if (vmode == 1) { /* NULL_ALL */ }
             else if (vmode == 2) { uint64_t nc=0, d=0; na_rd_uv(&p, end, &nc); for(uint64_t z=0; z<nc; ++z) na_rd_uv(&p, end, &d); }
             else if (vmode == 3) { p += (bcnt + 7) / 8; }
-            if (p >= end) { free(ctypes); return NANAA_ERR_FORMAT; }
+            if (p >= end) { free(ctypes); return STHEN_ERR_FORMAT; }
             uint8_t enc = *p++;
-            NanaaColOut* co = &cols_out[c];
+            SthenColOut* co = &cols_out[c];
             if (ctypes[c] == 1) { /* BOOL */
                 if (enc == 1) {
                     uint8_t v = *p++;
@@ -1221,7 +1240,7 @@ intptr_t nanaa_parse_nqsvbe_to_buffers(
                     if (co->bool_out) memset(co->bool_out + row_off, mode, bcnt);
                     size_t pos = 0;
                     for (uint64_t k=0; k<mc; ++k) { uint64_t d=0; na_rd_uv(&p, end, &d); pos+=(size_t)d; if(co->bool_out && pos<bcnt) co->bool_out[row_off+pos]=mode^1U; }
-                } else { free(ctypes); return NANAA_ERR_FORMAT; }
+                } else { free(ctypes); return STHEN_ERR_FORMAT; }
             } else if (ctypes[c] == 0) { /* STR */
                 if (enc == 1) {
                     uint64_t sl=0; na_rd_uv(&p, end, &sl);
@@ -1250,7 +1269,7 @@ intptr_t nanaa_parse_nqsvbe_to_buffers(
                 } else if (enc == 12) {
                     size_t gl=0; uint8_t* raw = na_decomp_framed(&p, end, &gl);
                     free(raw);
-                } else { free(ctypes); return NANAA_ERR_FORMAT; }
+                } else { free(ctypes); return STHEN_ERR_FORMAT; }
             } else if (ctypes[c] == 4 || ctypes[c] == 5) { /* F64/F32 */
                 if (enc == 1) {
                     uint64_t u=rd64(p); p+=8; double d; memcpy(&d, &u, 8);
@@ -1260,7 +1279,7 @@ intptr_t nanaa_parse_nqsvbe_to_buffers(
                     uint8_t sub = *p++;
                     if (sub == 1) {
                         size_t gl=0; uint8_t* split = na_decomp_framed(&p, end, &gl);
-                        if (!split || gl != bcnt * 8) { free(split); free(ctypes); return NANAA_ERR_FORMAT; }
+                        if (!split || gl != bcnt * 8) { free(split); free(ctypes); return STHEN_ERR_FORMAT; }
                         for (size_t i=0; i<bcnt; ++i) {
                             uint64_t ui=0; for(size_t k=0;k<8;++k) ui|=(uint64_t)split[k*bcnt+i]<<(k*8);
                             double d; memcpy(&d,&ui,8);
@@ -1268,7 +1287,7 @@ intptr_t nanaa_parse_nqsvbe_to_buffers(
                             if (co->f32_out) co->f32_out[row_off+i] = (float)d;
                         }
                         free(split);
-                    } else { free(ctypes); return NANAA_ERR_FORMAT; }
+                    } else { free(ctypes); return STHEN_ERR_FORMAT; }
                 }
             } else { /* INT */
                 if (enc == 1) {
@@ -1290,21 +1309,21 @@ intptr_t nanaa_parse_nqsvbe_to_buffers(
                 } else if (enc == 0) {
                     if (co->i64_out) memcpy(co->i64_out + row_off, p, bcnt * 8);
                     p += bcnt * 8;
-                } else { free(ctypes); return NANAA_ERR_FORMAT; }
+                } else { free(ctypes); return STHEN_ERR_FORMAT; }
             }
         }
         row_off += bcnt;
     }
     free(ctypes);
-    return NANAA_OK;
+    return STHEN_OK;
 }
 
-intptr_t nanaa_parse_nqonle_to_tokens(
+intptr_t sthen_parse_nqonle_to_tokens(
     const uint8_t* buf, size_t len, int64_t* out_tokens, size_t max_tokens,
     size_t* out_token_count, uint64_t* out_sample_offsets, size_t max_samples,
     size_t* out_sample_count, size_t* out_record_count, uint32_t* out_profile) {
-    if (!buf) return NANAA_ERR_INVALID;
-    if (nanaa_noqeri_validate_nqonle(buf, len) < 0) return NANAA_ERR_FORMAT;
+    if (!buf) return STHEN_ERR_INVALID;
+    if (sthen_noqeri_validate_nqonle(buf, len) < 0) return STHEN_ERR_FORMAT;
 
     uint32_t sc = rd32(buf + 20);
     const uint8_t *s_hdr=NULL, *s_sch=NULL, *s_st=NULL, *s_nm=NULL, *s_cn=NULL, *s_idx=NULL;
@@ -1312,7 +1331,7 @@ intptr_t nanaa_parse_nqonle_to_tokens(
     for (uint32_t i=0; i<sc; ++i) {
         const uint8_t* e = buf + 64 + i * 32;
         uint16_t k = rd16(e); uint64_t off = rd64(e+8), sz = rd64(e+16);
-        if (off + sz > len) return NANAA_ERR_FORMAT;
+        if (off + sz > len) return STHEN_ERR_FORMAT;
         if (k == 0x300) { s_hdr=buf+off; l_hdr=(size_t)sz; }
         else if (k == 0x301) { s_sch=buf+off; l_sch=(size_t)sz; }
         else if (k == 0x303) { s_st=buf+off; l_st=(size_t)sz; }
@@ -1320,7 +1339,7 @@ intptr_t nanaa_parse_nqonle_to_tokens(
         else if (k == 0x305) { s_cn=buf+off; l_cn=(size_t)sz; }
         else if (k == 0x306) { s_idx=buf+off; }
     }
-    if (!s_hdr || l_hdr < 22 || !s_sch || !s_st || !s_nm || !s_cn || !s_idx) return NANAA_ERR_FORMAT;
+    if (!s_hdr || l_hdr < 22 || !s_sch || !s_st || !s_nm || !s_cn || !s_idx) return STHEN_ERR_FORMAT;
     if (out_profile) *out_profile = s_hdr[8];
     uint32_t bcnt = rd32(s_hdr + 10);
     uint64_t rcnt = rd64(s_hdr + 14);
@@ -1328,7 +1347,7 @@ intptr_t nanaa_parse_nqonle_to_tokens(
     if (!out_tokens) {
         if (out_token_count) *out_token_count = 0;
         if (out_sample_count) *out_sample_count = (size_t)rcnt;
-        return NANAA_OK;
+        return STHEN_OK;
     }
 
     size_t sch_len=0, st_len=0, nm_len=0, cn_len=0;
@@ -1338,7 +1357,7 @@ intptr_t nanaa_parse_nqonle_to_tokens(
     p = s_nm; uint8_t* raw_nm = na_decomp_framed(&p, s_nm + l_nm, &nm_len);
     p = s_cn; uint8_t* raw_cn = na_decomp_framed(&p, s_cn + l_cn, &cn_len);
     if (!raw_sch || !raw_st || !raw_nm || !raw_cn) {
-        free(raw_sch); free(raw_st); free(raw_nm); free(raw_cn); return NANAA_ERR_FORMAT;
+        free(raw_sch); free(raw_st); free(raw_nm); free(raw_cn); return STHEN_ERR_FORMAT;
     }
 
     const uint8_t *sp = raw_sch, *send = raw_sch + sch_len;
@@ -1401,6 +1420,6 @@ intptr_t nanaa_parse_nqonle_to_tokens(
     if (out_sample_count) *out_sample_count = scnt;
     free(sh_offs); free(sh_lens); free(sh_keys);
     free(raw_sch); free(raw_st); free(raw_nm); free(raw_cn);
-    return (tcnt <= max_tokens) ? NANAA_OK : NANAA_ERR_INVALID;
+    return (tcnt <= max_tokens) ? STHEN_OK : STHEN_ERR_INVALID;
 }
 

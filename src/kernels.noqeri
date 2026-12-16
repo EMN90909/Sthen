@@ -1,15 +1,67 @@
 // SPDX-License-Identifier: MIT
-module nanaa.kernels
+module sthen.kernels
 
-import "stack.noqeri"
+// Sthen execution strategies are software scheduling/reduction strategies.
+// They are NOT hardware architecture identifiers and do not imply distinct ISAs.
+// 1=scalar, 2=unrolled2, 3=unrolled4, 4=unrolled8,
+// 5=pack5/vector-friendly, 6=chunked3, 7=accumulator.
 
-// Pure Noqeri CPU kernels across 7 execution architectures:
-//   1=CISC, 2=RISC, 3=VLIW, 4=EPIC, 5=SIMD, 6=Stack, 7=Accumulator
+function nq_t5_digit_at(packed: []u8, index: usize): u8 {
+    let v: u8 = packed[index / (5 as usize)]
+    let pos: usize = index % (5 as usize)
+    let d: usize = 0 as usize
+    while d < pos {
+        v = v / (3 as u8)
+        d = d + (1 as usize)
+    }
+    return v % (3 as u8)
+}
 
-export function nq_dot_arch_f64(a: []float, b: []float, arch: i32): float {
+export function nq_t5_storage_bytes(count: usize): usize {
+    return (count + (4 as usize)) / (5 as usize)
+}
+
+export function nq_t5_validate_buffer(packed: []u8, count: usize): i32 {
+    let expected: usize = nq_t5_storage_bytes(count)
+    if len(packed) != expected { return -1 }
+    let i: usize = 0 as usize
+    while i < expected {
+        if packed[i] >= (243 as u8) { return -1 }
+        i = i + (1 as usize)
+    }
+    if count == (0 as usize) { return 0 }
+    let rem: usize = count % (5 as usize)
+    if rem != (0 as usize) {
+        let d: usize = rem
+        while d < (5 as usize) {
+            if nq_t5_digit_at(packed, (expected - (1 as usize)) * (5 as usize) + d) != (1 as u8) {
+                return -1
+            }
+            d = d + (1 as usize)
+        }
+    }
+    return 0
+}
+
+export function nq_dot_strategy_f64(a: []float, b: []float, strategy: i32): float {
     let n: usize = len(a)
     if len(b) < n { n = len(b) }
-    if arch == 2 || arch == 3 || arch == 5 {
+
+    if strategy == 2 {
+        let r0: float = 0.0
+        let r1: float = 0.0
+        let i: usize = 0 as usize
+        while i + (2 as usize) <= n {
+            r0 = r0 + a[i] * b[i]
+            r1 = r1 + a[i + (1 as usize)] * b[i + (1 as usize)]
+            i = i + (2 as usize)
+        }
+        let s: float = r0 + r1
+        while i < n { s = s + a[i] * b[i]; i = i + (1 as usize) }
+        return s
+    }
+
+    if strategy == 3 {
         let r0: float = 0.0
         let r1: float = 0.0
         let r2: float = 0.0
@@ -23,24 +75,74 @@ export function nq_dot_arch_f64(a: []float, b: []float, arch: i32): float {
             i = i + (4 as usize)
         }
         let s: float = (r0 + r1) + (r2 + r3)
-        while i < n {
-            s = s + a[i] * b[i]
-            i = i + (1 as usize)
-        }
+        while i < n { s = s + a[i] * b[i]; i = i + (1 as usize) }
         return s
     }
-    if arch == 4 {
-        let e0: float = 0.0
-        let e1: float = 0.0
+
+    if strategy == 4 {
+        let r0: float = 0.0
+        let r1: float = 0.0
+        let r2: float = 0.0
+        let r3: float = 0.0
+        let r4: float = 0.0
+        let r5: float = 0.0
+        let r6: float = 0.0
+        let r7: float = 0.0
         let i: usize = 0 as usize
-        while i + (2 as usize) <= n {
-            e0 = e0 + a[i] * b[i]
-            e1 = e1 + a[i + (1 as usize)] * b[i + (1 as usize)]
-            i = i + (2 as usize)
+        while i + (8 as usize) <= n {
+            r0 = r0 + a[i] * b[i]
+            r1 = r1 + a[i + (1 as usize)] * b[i + (1 as usize)]
+            r2 = r2 + a[i + (2 as usize)] * b[i + (2 as usize)]
+            r3 = r3 + a[i + (3 as usize)] * b[i + (3 as usize)]
+            r4 = r4 + a[i + (4 as usize)] * b[i + (4 as usize)]
+            r5 = r5 + a[i + (5 as usize)] * b[i + (5 as usize)]
+            r6 = r6 + a[i + (6 as usize)] * b[i + (6 as usize)]
+            r7 = r7 + a[i + (7 as usize)] * b[i + (7 as usize)]
+            i = i + (8 as usize)
         }
-        if i < n { e0 = e0 + a[i] * b[i] }
-        return e0 + e1
+        let s: float = ((r0 + r1) + (r2 + r3)) + ((r4 + r5) + (r6 + r7))
+        while i < n { s = s + a[i] * b[i]; i = i + (1 as usize) }
+        return s
     }
+
+    if strategy == 5 {
+        // Five independent lanes line up naturally with one canonical T5 byte.
+        let r0: float = 0.0
+        let r1: float = 0.0
+        let r2: float = 0.0
+        let r3: float = 0.0
+        let r4: float = 0.0
+        let i: usize = 0 as usize
+        while i + (5 as usize) <= n {
+            r0 = r0 + a[i] * b[i]
+            r1 = r1 + a[i + (1 as usize)] * b[i + (1 as usize)]
+            r2 = r2 + a[i + (2 as usize)] * b[i + (2 as usize)]
+            r3 = r3 + a[i + (3 as usize)] * b[i + (3 as usize)]
+            r4 = r4 + a[i + (4 as usize)] * b[i + (4 as usize)]
+            i = i + (5 as usize)
+        }
+        let s: float = ((r0 + r1) + (r2 + r3)) + r4
+        while i < n { s = s + a[i] * b[i]; i = i + (1 as usize) }
+        return s
+    }
+
+    if strategy == 6 {
+        let r0: float = 0.0
+        let r1: float = 0.0
+        let r2: float = 0.0
+        let i: usize = 0 as usize
+        while i + (3 as usize) <= n {
+            r0 = r0 + a[i] * b[i]
+            r1 = r1 + a[i + (1 as usize)] * b[i + (1 as usize)]
+            r2 = r2 + a[i + (2 as usize)] * b[i + (2 as usize)]
+            i = i + (3 as usize)
+        }
+        let s: float = (r0 + r1) + r2
+        while i < n { s = s + a[i] * b[i]; i = i + (1 as usize) }
+        return s
+    }
+
+    // scalar (1), accumulator (7), and unknown values use the deterministic scalar path.
     let acc: float = 0.0
     let i: usize = 0 as usize
     while i < n {
@@ -50,8 +152,8 @@ export function nq_dot_arch_f64(a: []float, b: []float, arch: i32): float {
     return acc
 }
 
-export function nq_ternary_matvec_arch_f64(
-    arch: i32,
+export function nq_ternary_matvec_strategy_f64(
+    strategy: i32,
     w_packed: []u8,
     rows: usize,
     cols: usize,
@@ -60,38 +162,97 @@ export function nq_ternary_matvec_arch_f64(
     out: []float
 ): isize {
     if !nq_nir_validate_matvec(rows, cols, 2000000000 as u64) { return -1 as isize }
-    let expected: usize = (rows * cols + (3 as usize)) / (4 as usize)
-    if len(w_packed) != expected || len(x) != cols || len(out) < rows { return -1 as isize }
+    let count: usize = rows * cols
+    if nq_t5_validate_buffer(w_packed, count) != 0 || len(x) != cols || len(out) < rows {
+        return -1 as isize
+    }
 
     let r: usize = 0 as usize
     while r < rows {
         let elem_off: usize = r * cols
         let c: usize = 0 as usize
-        let lane0: float = 0.0
-        let lane1: float = 0.0
-        if arch == 2 || arch == 3 || arch == 5 {
+        let a0: float = 0.0
+        let a1: float = 0.0
+        let a2: float = 0.0
+        let a3: float = 0.0
+        let a4: float = 0.0
+        let a5: float = 0.0
+        let a6: float = 0.0
+        let a7: float = 0.0
+
+        if strategy == 4 {
+            while c + (8 as usize) <= cols {
+                let d0: u8 = nq_t5_digit_at(w_packed, elem_off + c)
+                let d1: u8 = nq_t5_digit_at(w_packed, elem_off + c + (1 as usize))
+                let d2: u8 = nq_t5_digit_at(w_packed, elem_off + c + (2 as usize))
+                let d3: u8 = nq_t5_digit_at(w_packed, elem_off + c + (3 as usize))
+                let d4: u8 = nq_t5_digit_at(w_packed, elem_off + c + (4 as usize))
+                let d5: u8 = nq_t5_digit_at(w_packed, elem_off + c + (5 as usize))
+                let d6: u8 = nq_t5_digit_at(w_packed, elem_off + c + (6 as usize))
+                let d7: u8 = nq_t5_digit_at(w_packed, elem_off + c + (7 as usize))
+                if d0 == (2 as u8) { a0 = a0 + x[c] } else if d0 == (0 as u8) { a0 = a0 - x[c] }
+                if d1 == (2 as u8) { a1 = a1 + x[c + (1 as usize)] } else if d1 == (0 as u8) { a1 = a1 - x[c + (1 as usize)] }
+                if d2 == (2 as u8) { a2 = a2 + x[c + (2 as usize)] } else if d2 == (0 as u8) { a2 = a2 - x[c + (2 as usize)] }
+                if d3 == (2 as u8) { a3 = a3 + x[c + (3 as usize)] } else if d3 == (0 as u8) { a3 = a3 - x[c + (3 as usize)] }
+                if d4 == (2 as u8) { a4 = a4 + x[c + (4 as usize)] } else if d4 == (0 as u8) { a4 = a4 - x[c + (4 as usize)] }
+                if d5 == (2 as u8) { a5 = a5 + x[c + (5 as usize)] } else if d5 == (0 as u8) { a5 = a5 - x[c + (5 as usize)] }
+                if d6 == (2 as u8) { a6 = a6 + x[c + (6 as usize)] } else if d6 == (0 as u8) { a6 = a6 - x[c + (6 as usize)] }
+                if d7 == (2 as u8) { a7 = a7 + x[c + (7 as usize)] } else if d7 == (0 as u8) { a7 = a7 - x[c + (7 as usize)] }
+                c = c + (8 as usize)
+            }
+        } else if strategy == 3 {
+            while c + (4 as usize) <= cols {
+                let d0: u8 = nq_t5_digit_at(w_packed, elem_off + c)
+                let d1: u8 = nq_t5_digit_at(w_packed, elem_off + c + (1 as usize))
+                let d2: u8 = nq_t5_digit_at(w_packed, elem_off + c + (2 as usize))
+                let d3: u8 = nq_t5_digit_at(w_packed, elem_off + c + (3 as usize))
+                if d0 == (2 as u8) { a0 = a0 + x[c] } else if d0 == (0 as u8) { a0 = a0 - x[c] }
+                if d1 == (2 as u8) { a1 = a1 + x[c + (1 as usize)] } else if d1 == (0 as u8) { a1 = a1 - x[c + (1 as usize)] }
+                if d2 == (2 as u8) { a2 = a2 + x[c + (2 as usize)] } else if d2 == (0 as u8) { a2 = a2 - x[c + (2 as usize)] }
+                if d3 == (2 as u8) { a3 = a3 + x[c + (3 as usize)] } else if d3 == (0 as u8) { a3 = a3 - x[c + (3 as usize)] }
+                c = c + (4 as usize)
+            }
+        } else if strategy == 5 {
+            while c + (5 as usize) <= cols {
+                let d0: u8 = nq_t5_digit_at(w_packed, elem_off + c)
+                let d1: u8 = nq_t5_digit_at(w_packed, elem_off + c + (1 as usize))
+                let d2: u8 = nq_t5_digit_at(w_packed, elem_off + c + (2 as usize))
+                let d3: u8 = nq_t5_digit_at(w_packed, elem_off + c + (3 as usize))
+                let d4: u8 = nq_t5_digit_at(w_packed, elem_off + c + (4 as usize))
+                if d0 == (2 as u8) { a0 = a0 + x[c] } else if d0 == (0 as u8) { a0 = a0 - x[c] }
+                if d1 == (2 as u8) { a1 = a1 + x[c + (1 as usize)] } else if d1 == (0 as u8) { a1 = a1 - x[c + (1 as usize)] }
+                if d2 == (2 as u8) { a2 = a2 + x[c + (2 as usize)] } else if d2 == (0 as u8) { a2 = a2 - x[c + (2 as usize)] }
+                if d3 == (2 as u8) { a3 = a3 + x[c + (3 as usize)] } else if d3 == (0 as u8) { a3 = a3 - x[c + (3 as usize)] }
+                if d4 == (2 as u8) { a4 = a4 + x[c + (4 as usize)] } else if d4 == (0 as u8) { a4 = a4 - x[c + (4 as usize)] }
+                c = c + (5 as usize)
+            }
+        } else if strategy == 6 {
+            while c + (3 as usize) <= cols {
+                let d0: u8 = nq_t5_digit_at(w_packed, elem_off + c)
+                let d1: u8 = nq_t5_digit_at(w_packed, elem_off + c + (1 as usize))
+                let d2: u8 = nq_t5_digit_at(w_packed, elem_off + c + (2 as usize))
+                if d0 == (2 as u8) { a0 = a0 + x[c] } else if d0 == (0 as u8) { a0 = a0 - x[c] }
+                if d1 == (2 as u8) { a1 = a1 + x[c + (1 as usize)] } else if d1 == (0 as u8) { a1 = a1 - x[c + (1 as usize)] }
+                if d2 == (2 as u8) { a2 = a2 + x[c + (2 as usize)] } else if d2 == (0 as u8) { a2 = a2 - x[c + (2 as usize)] }
+                c = c + (3 as usize)
+            }
+        } else if strategy == 2 {
             while c + (2 as usize) <= cols {
-                let idx0: usize = elem_off + c
-                let idx1: usize = idx0 + (1 as usize)
-                let k0: u8 = (w_packed[idx0 >> (2 as usize)] >> (((idx0 & (3 as usize)) * (2 as usize)) as u8)) & (3 as u8)
-                let k1: u8 = (w_packed[idx1 >> (2 as usize)] >> (((idx1 & (3 as usize)) * (2 as usize)) as u8)) & (3 as u8)
-                if k0 == (2 as u8) || k1 == (2 as u8) { return -1 as isize }
-                if k0 == (1 as u8) { lane0 = lane0 + x[c] }
-                else if k0 == (3 as u8) { lane0 = lane0 - x[c] }
-                if k1 == (1 as u8) { lane1 = lane1 + x[c + (1 as usize)] }
-                else if k1 == (3 as u8) { lane1 = lane1 - x[c + (1 as usize)] }
+                let d0: u8 = nq_t5_digit_at(w_packed, elem_off + c)
+                let d1: u8 = nq_t5_digit_at(w_packed, elem_off + c + (1 as usize))
+                if d0 == (2 as u8) { a0 = a0 + x[c] } else if d0 == (0 as u8) { a0 = a0 - x[c] }
+                if d1 == (2 as u8) { a1 = a1 + x[c + (1 as usize)] } else if d1 == (0 as u8) { a1 = a1 - x[c + (1 as usize)] }
                 c = c + (2 as usize)
             }
         }
+
         while c < cols {
-            let idx: usize = elem_off + c
-            let code: u8 = (w_packed[idx >> (2 as usize)] >> (((idx & (3 as usize)) * (2 as usize)) as u8)) & (3 as u8)
-            if code == (2 as u8) { return -1 as isize }
-            if code == (1 as u8) { lane0 = lane0 + x[c] }
-            else if code == (3 as u8) { lane0 = lane0 - x[c] }
+            let d: u8 = nq_t5_digit_at(w_packed, elem_off + c)
+            if d == (2 as u8) { a0 = a0 + x[c] }
+            else if d == (0 as u8) { a0 = a0 - x[c] }
             c = c + (1 as usize)
         }
-        out[r] = (lane0 + lane1) * scale
+        out[r] = (((a0 + a1) + (a2 + a3)) + ((a4 + a5) + (a6 + a7))) * scale
         r = r + (1 as usize)
     }
     return 0 as isize

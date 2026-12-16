@@ -1,4 +1,4 @@
-name = nanaa_utils
+name = sthen_utils
 version = "0.1.0"
 edition = "2026"
 entry = b158_utils.noqeri

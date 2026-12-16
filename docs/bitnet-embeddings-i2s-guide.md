@@ -1,4 +1,4 @@
-# nana-Embeddings-0.6B/270M: I2_S Conversion and Inference Optimization Guide
+# Legacy I2 optimization guide\n\n> This document describes the optional legacy I2/ggml path. It is not the canonical Sthen BitNet 1.58 representation; new Sthen conversion uses T5 (five trits per byte). Historical performance tables here are upstream/legacy measurements, not current Sthen performance claims.\n\n# nana-Embeddings-0.6B/270M: I2_S Conversion and Inference Optimization Guide
 
 ## 1. Model Overview
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-module nanaa.utils.b158
+module sthen.utils.b158
 
 // Pure Noqeri utilities for BitNet 1.58-bit (b158) ternary weights {-1, 0, +1}.
 

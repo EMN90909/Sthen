@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-module nanaa.tokenizer
+module sthen.tokenizer
 
 // Expanded Noqeri-native UTF-8 byte, word-count, BPE merge-pair & chat-template tokenizer
-// for NANAA / NQNX models. Zero Python or external runtime dependencies.
+// for STHEN / NQNX models. Zero Python or external runtime dependencies.
 
 export function bos_token_id(): u32 { return 256 as u32 }
 export function eos_token_id(): u32 { return 257 as u32 }

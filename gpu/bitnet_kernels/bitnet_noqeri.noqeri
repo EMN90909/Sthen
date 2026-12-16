@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-module nanaa.gpu.bitnet_noqeri
+module sthen.gpu.bitnet_noqeri
 
 // Noqeri BitNet 1.58-bit kernel supporting CPU, GPU (Spark), and Hybrid CPU+GPU execution.
 // Mode: 0 = CPU, 1 = GPU (Spark), 2 = Hybrid (CPU+GPU split rows)
 
-extern function nanaa_ternary_matvec_arch_f64(
+extern function sthen_ternary_matvec_arch_f64(
     arch: i32, w_packed: *u8, w_bytes: usize, rows: usize, cols: usize,
     scale: float, x: *float, out: *float, out_capacity: usize
 ): isize
@@ -30,5 +30,5 @@ export function bitnet_w2a8_dispatch(
     }
     if mode < 0 || mode > 2 { return -1 as isize }
     // Dispatch through Noqeri's Swarm/Spark-compatible C ABI
-    return nanaa_ternary_matvec_arch_f64(arch, w_packed, w_bytes, rows, cols, scale, x, out, out_capacity)
+    return sthen_ternary_matvec_arch_f64(arch, w_packed, w_bytes, rows, cols, scale, x, out, out_capacity)
 }

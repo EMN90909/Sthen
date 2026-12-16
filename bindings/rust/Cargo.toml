@@ -1,9 +1,9 @@
 [package]
-name = "nanaa"
+name = "sthen"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
 
 [lib]
-name = "nanaa"
+name = "sthen"
 path = "src/lib.rs"

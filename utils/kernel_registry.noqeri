@@ -1,17 +1,23 @@
 // SPDX-License-Identifier: MIT
-module nanaa.utils.registry
+module sthen.utils.registry
 
-// Pure Noqeri constants for NANAA's 7 CPU architectures and 52 kernel formats.
-
-export function cpu_arch_count(): i32 { return 7 }
-export function kernel_format_count(): i32 { return 52 }
+// Declared IDs are inventory, not a blanket support claim.
+export function execution_strategy_count(): i32 { return 7 }
+export function declared_kernel_count(): i32 { return 52 }
 
 export function is_ternary_kernel(kind: i32): bool {
-    // 0=B158, 1=I2_S, 2=TL1, 3=TL2, 4=TQ1_0, 5=TQ2_0
     return kind >= 0 && kind <= 5
 }
 
-export function is_accelerator_backend(kind: i32): bool {
-    // 45=OpenBLAS .. 51=T-MAC
+export function is_external_backend(kind: i32): bool {
     return kind >= 45 && kind <= 51
+}
+
+export function is_native_qualified(kind: i32): bool {
+    if kind == 0 || kind == 11 || kind == 15 || kind == 30 ||
+       kind == 32 || kind == 34 || kind == 35 ||
+       kind == 36 || kind == 37 || kind == 38 || kind == 39 || kind == 42 {
+        return true
+    }
+    return false
 }

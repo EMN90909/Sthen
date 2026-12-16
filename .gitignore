@@ -1,5 +1,4 @@
 # Extensions
-
 *.a
 *.bat
 *.bin
@@ -20,7 +19,6 @@
 *.tmp
 
 # IDE / OS
-
 .cache/
 .ccls-cache/
 .direnv/
@@ -37,11 +35,16 @@ models/*
 gpu/checkpoints/*
 
 # Python
-
 /.venv
 __pycache__/
 */poetry.lock
 poetry.toml
 
-build/
+# Generated build output
+/build/
+/build-noqeri/
 logs/build-noqeri/
+
+# Generated benchmark / qualification evidence
+/benchmarks/results*.json
+/benchmarks/quality-report*.json
